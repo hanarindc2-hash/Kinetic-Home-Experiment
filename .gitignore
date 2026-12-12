@@ -218,3 +218,51 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# =========================
+# KEYNESIS AI Research
+# =========================
+
+# Datasets
+datasets/
+data/raw/
+data/processed/
+
+# Training artifacts
+checkpoints/
+runs/
+artifacts/
+wandb/
+lightning_logs/
+
+# Model weights
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.gguf
+*.engine
+*.tflite
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Python environments
+.venv/
+venv/
+__pycache__/
+
+# Credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Hardware build files
+.pio/
+build/
+*.o
+*.elf
+*.bin
