@@ -219,6 +219,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
+<<<<<<< HEAD
 # =========================
 # KEYNESIS AI Research
 # =========================
@@ -266,3 +267,13 @@ build/
 *.o
 *.elf
 *.bin
+=======
+# AI model weights
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+*.ckpt
+
+>>>>>>> origin/main
