@@ -1,0 +1,42 @@
+
+# ==================================================
+# YOLO / Computer Vision
+# ==================================================
+
+# Datasets
+datasets/
+roboflow_downloads/
+augmentation_cache/
+
+# Ultralytics
+ultralytics_runs/
+predictions/
+detect_results/
+segment_results/
+pose_results/
+
+# Dataset cache
+*.cache
+*.cache.npy
+
+# Camera captures
+captures/
+recordings/
+camera_frames/
+
+# Generated annotations
+auto_labels/
+pseudo_labels/
+generated_labels/
+
+# Export and deployment artifacts
+export/
+exported/
+calibration_cache/
+*.calib
+
+# Temporary visualizations
+debug_images/
+debug_videos/
+annotated_frames/
+
