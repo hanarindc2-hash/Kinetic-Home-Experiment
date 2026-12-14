@@ -1,0 +1,40 @@
+
+# ==================================================
+# System Integration
+# ==================================================
+
+# Runtime
+runtime/
+runtime_state/
+sessions/
+ipc/
+sockets/
+
+# Local system configuration
+devices.local.yaml
+network.local.yaml
+system.local.yaml
+docker-compose.local.yml
+
+# Communication recordings
+mqtt_recordings/
+serial_recordings/
+message_dumps/
+
+# Integration test artifacts
+test_outputs/
+test_recordings/
+simulation_outputs/
+playwright-report/
+test-results/
+
+# Databases
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# Generated interface files
+generated/
+

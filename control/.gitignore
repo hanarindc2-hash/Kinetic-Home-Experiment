@@ -1,0 +1,56 @@
+
+# ==================================================
+# Embedded & Robotics Control
+# ==================================================
+
+# Compiled firmware
+firmware_outputs/
+firmware_build/
+flash_images/
+*.bin
+*.eep
+*.lss
+*.lst
+*.sym
+
+# Build and debugging
+Debug/
+Release/
+debug_build/
+release_build/
+debug_sessions/
+
+# Hardware logs
+serial_logs/
+motor_logs/
+sensor_logs/
+telemetry/
+oscilloscope_data/
+
+# Device-specific configuration
+device.local.json
+hardware.local.yaml
+gpio.local.yaml
+serial.local.yaml
+calibration.local.yaml
+
+# Runtime state
+runtime/
+state_cache/
+device_cache/
+
+# Raspberry Pi camera
+camera_captures/
+camera_recordings/
+
+# ROS / ROS2
+/ros_ws/build/
+/ros_ws/install/
+/ros_ws/log/
+.catkin_tools/
+.catkin_workspace
+.colcon/
+*.bag
+*.mcap
+*.db3
+
