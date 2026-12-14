@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 # ==================================================
 # Embedded & Robotics Control
@@ -54,3 +55,21 @@ camera_recordings/
 *.mcap
 *.db3
 
+=======
+# PlatformIO
+.pio/
+
+# C/C++ build artifacts
+build/
+*.o
+*.elf
+*.bin
+
+# Python
+__pycache__/
+.venv/
+
+# CMake
+CMakeFiles/
+CMakeCache.txt
+>>>>>>> origin/feature/control-elevator
