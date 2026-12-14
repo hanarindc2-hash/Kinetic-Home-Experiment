@@ -1,0 +1,46 @@
+
+# ==================================================
+# AI Research
+# ==================================================
+
+# Downloaded and generated datasets
+datasets/
+downloaded_data/
+training_data/
+validation_data/
+generated_data/
+synthetic_data/
+
+# Model directories
+weights/
+pretrained/
+model_cache/
+model_weights/
+saved_models/
+
+# Exported models
+exports/
+exported_models/
+optimized_models/
+quantized_models/
+
+# Training artifacts
+artifacts/
+predictions/
+inference_outputs/
+visualizations/
+evaluation_cache/
+
+# Profiling
+profiler/
+profiling/
+*.nsys-rep
+*.ncu-rep
+*.qdrep
+*.prof
+*.trace
+
+# Temporary research
+scratch/
+debug_outputs/
+
