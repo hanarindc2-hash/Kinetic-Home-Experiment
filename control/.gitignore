@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-<<<<<<< HEAD
 
 # ==================================================
 # Embedded & Robotics Control
@@ -55,28 +53,3 @@ camera_recordings/
 *.bag
 *.mcap
 *.db3
-
-=======
-=======
->>>>>>> origin/feature/control-lock
-# PlatformIO
-.pio/
-
-# C/C++ build artifacts
-build/
-*.o
-*.elf
-*.bin
-
-# Python
-__pycache__/
-.venv/
-
-# CMake
-CMakeFiles/
-<<<<<<< HEAD
-CMakeCache.txt
->>>>>>> origin/feature/control-elevator
-=======
-CMakeCache.txt
->>>>>>> origin/feature/control-lock
