@@ -1,4 +1,4 @@
-source: test.jpg
+source: data/images/test.jpg
 
 imgsz: 640
 batch: 1
