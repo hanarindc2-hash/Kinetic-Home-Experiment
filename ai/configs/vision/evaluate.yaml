@@ -1,0 +1,9 @@
+data: ai/datasets/vision/datasets.yaml
+
+imgsz: 640
+batch: 8
+device: 0
+split: val
+
+project: ai/experiments/vision
+name: evaluate_yolo

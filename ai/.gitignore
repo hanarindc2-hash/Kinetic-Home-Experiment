@@ -1,46 +1,141 @@
 
 # ==================================================
-# AI Research
+# kinetic-home
+# AI Research & Development
 # ==================================================
 
-# Downloaded and generated datasets
-datasets/
-downloaded_data/
-training_data/
-validation_data/
-generated_data/
-synthetic_data/
 
-# Model directories
+# ==================================================
+# 01. Datasets
+# ==================================================
+
+/datasets/**
+
+# Preserve dataset directory structure and metadata
+!/datasets/**/
+!/datasets/**/.gitkeep
+!/datasets/**/README.md
+!/datasets/**/data.yaml
+!/datasets/**/datasets.yaml
+
+# Dataset caches
+*.cache
+*.cache.npy
+
+roboflow_downloads/
+augmentation_cache/
+tokenized_datasets/
+image_cache/
+
+
+# ==================================================
+# 02. Model Weights & Cache
+# ==================================================
+
 weights/
-pretrained/
 model_cache/
-model_weights/
-saved_models/
+huggingface_cache/
+transformers_cache/
 
-# Exported models
-exports/
-exported_models/
-optimized_models/
-quantized_models/
+*.ggml
+*.onnx_data
+*.uff
+*.dlc
 
-# Training artifacts
+
+# ==================================================
+# 03. Model Exports
+# ==================================================
+
+/exports/*
+!/exports/.gitkeep
+!/exports/README.md
+
+packerout.zip
+calibration_cache/
+*.calib
+
+
+# ==================================================
+# 04. Experiment Outputs
+# ==================================================
+
+/experiments/*
+!/experiments/.gitkeep
+!/experiments/README.md
+
 artifacts/
-predictions/
-inference_outputs/
-visualizations/
 evaluation_cache/
 
-# Profiling
-profiler/
+checkpoint-*/
+global_step*/
+
+
+# ==================================================
+# 05. Computer Vision
+# ==================================================
+
+captures/
+recordings/
+camera_frames/
+
+auto_labels/
+pseudo_labels/
+generated_labels/
+
+debug_images/
+debug_videos/
+annotated_frames/
+
+
+# ==================================================
+# 06. Vision Language Model
+# ==================================================
+
+inference_cache/
+kv_cache/
+
+generated_responses/
+conversation_logs/
+processed_conversations/
+
+# DeepSpeed generated checkpoint files
+zero_pp_rank_*
+mp_rank_*
+
+
+# ==================================================
+# 07. Vision Language Action
+# ==================================================
+
+replay_buffer/
+simulation_cache/
+
+rendered_episodes/
+robot_recordings/
+
+telemetry/
+action_logs/
+joint_logs/
+sensor_recordings/
+
+
+# ==================================================
+# 08. Profiling & Benchmark
+# ==================================================
+
 profiling/
+
 *.nsys-rep
 *.ncu-rep
 *.qdrep
 *.prof
 *.trace
 
-# Temporary research
+
+# ==================================================
+# 09. Temporary Research
+# ==================================================
+
 scratch/
 debug_outputs/
-
