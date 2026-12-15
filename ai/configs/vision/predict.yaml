@@ -1,0 +1,11 @@
+source: test.jpg
+
+imgsz: 640
+batch: 1
+device: 0
+conf: 0.5
+
+save: true
+
+project: ai/experiments/vision
+name: predict_yolo

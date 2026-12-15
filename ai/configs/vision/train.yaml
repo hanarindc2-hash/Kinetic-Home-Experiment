@@ -1,0 +1,12 @@
+data: ai/datasets/vision/datasets.yaml
+
+imgsz: 640
+epochs: 100
+batch: 8
+device: 0
+
+optimizer: SGD
+lr0: 0.01
+
+project: ai/experiments/vision
+name: train_yolo
