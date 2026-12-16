@@ -1,0 +1,16 @@
+models:
+  - name: finetuned_v01
+    weights: ai/models/finetuned_v01.pt
+
+  - name: finetuned_v02
+    weights: ai/models/finetuned_v02.pt
+
+data: ai/datasets/vision/datasets.yaml
+
+imgsz: 640
+batch: 8
+device: 0
+split: test
+
+project: ai/experiments/vision
+name: benchmark

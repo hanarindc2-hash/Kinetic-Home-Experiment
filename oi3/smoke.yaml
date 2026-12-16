@@ -1,0 +1,12 @@
+model: ai/models/yolo26n.pt
+data: ai/datasets/vision/datasets.yaml
+imgsz: 320
+epochs: 1
+batch: 4
+device: auto
+workers: 2
+seed: 42
+optimizer: auto
+close_mosaic: 0
+project: ai/experiments/vision
+name: oi3_smoke

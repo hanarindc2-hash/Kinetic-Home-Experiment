@@ -1,0 +1,12 @@
+model: ai/models/yolo26n.pt
+data: ai/datasets/vision/datasets.yaml
+imgsz: 640
+epochs: 100
+batch: 8
+device: auto
+workers: 2
+seed: 42
+optimizer: auto
+close_mosaic: 2
+project: ai/experiments/vision
+name: oi3_finetune
