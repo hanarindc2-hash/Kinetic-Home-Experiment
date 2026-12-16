@@ -1,37 +1,14 @@
 def evaluate_model(model, config):
-    results = model.val(**config)
-    return results
+    return model.val(**config)
+
 
 def extract_metrics(results):
-    precision = float(results.box.mp)
-    recall = float(results.box.mr)
-    map50 = float(results.box.map50)
-    map75 = float(results.box.map75)
-    map50_95 = float(results.box.map)
-    
-    speed =results.speed
-    
-    preprocess = float(speed['preprocess'])
-    inference = float(speed['inference'])
-    postprocess = float(speed['postprocess'])
-    
-    total_latency = preprocess + inference +postprocess
-    fps = 1000.0 / total_latency if total_latency > 0 else 0.0
-    
-    metrics = {
-        "precision": precision,
-        "recall": recall,
-        "map50": map50,
-        "map75": map75,
-        "map50_95": map50_95,
-
-        "speed": {
-            "preprocess_ms": preprocess,
-            "inference_ms": inference,
-            "postprocess_ms": postprocess,
-            "total_latency_ms": total_latency,
-            "estimated_fps": fps
-        }
+    box = results.box
+    speed = {key + "_ms": float(results.speed[key]) for key in ("preprocess", "inference", "postprocess")}
+    total = sum(speed.values())
+    speed.update(total_latency_ms=total, estimated_fps=1000 / total if total > 0 else None)
+    return {
+        "precision": float(box.mp), "recall": float(box.mr),
+        "map50": float(box.map50), "map75": float(box.map75),
+        "map50_95": float(box.map), "speed": speed,
     }
-
-    return metrics

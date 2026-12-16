@@ -1,14 +1,14 @@
-model: yolo26n.pt
+model: ai/models/yolo26n.pt
 
 data: ai/configs/vision/datasets/coco.yaml
 
 imgsz: 640
 batch: 8
-device: 0
+device: auto
 split: val
 
 plots: true
 verbose: true
 
 project: ai/experiments/vision
-name: evaluate_coco
+name: evaluate

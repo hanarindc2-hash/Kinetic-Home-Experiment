@@ -1,10 +1,10 @@
-model: yolo26n.pt
+model: ai/models/yolo26n.pt
 
 source: ai/datasets/vision/external/homeobject-3k/images/val
 
 imgsz: 640
 batch: 1
-device: 0
+device: auto
 conf: 0.25
 
 save: true

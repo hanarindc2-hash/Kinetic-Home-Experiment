@@ -1,9 +1,9 @@
 from ultralytics import YOLO
 
-def load_model(weights = "yolo26n.pt"):
-    model = YOLO(weights)
-    return model
+
+def load_model(weights):
+    return YOLO(str(weights))
+
 
 def train_model(model, config):
-    results = model.train(**config)
-    return results
+    return model.train(**config)

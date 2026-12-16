@@ -1,4 +1,4 @@
-path: /home/erencha/kinetic-home/ai/datasets/vision/external/coco
+path: ai/datasets/vision/external/coco
 
 train: null
 val: images/val2017

@@ -1,0 +1,19 @@
+# Only these source classes are converted. Table and dining table are not equivalent.
+homeobjects:
+  bed: bed
+  sofa: couch
+  chair: chair
+  tv: tv
+  laptop: laptop
+  potted plant: potted plant
+openimages:
+  Chair: chair
+  Couch: couch
+  Bed: bed
+  Television: tv
+  Laptop: laptop
+  Book: book
+  Refrigerator: refrigerator
+  Sink: sink
+  Oven: oven
+  Microwave oven: microwave

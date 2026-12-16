@@ -1,4 +1,4 @@
-path: /home/erencha/kinetic-home/ai/datasets/vision/benchmarks/indoor/open-images
+path: ai/datasets/vision/benchmarks/indoor/open-images
 
 train: null
 val: images/val

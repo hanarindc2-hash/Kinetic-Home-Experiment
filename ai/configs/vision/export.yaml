@@ -1,8 +1,11 @@
+model: ai/models/best.pt
+project: ai/exports/vision
+name: export_onnx
 format: onnx
 
 imgsz: 640
 batch: 1
-device: 0
+device: auto
 
 dynamic: false
 simplify: true

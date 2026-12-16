@@ -1,0 +1,11 @@
+# Python 3.11. Install a matching accelerator build of torch/torchvision if needed.
+torch==2.11.0
+torchvision==0.26.0
+ultralytics==8.4.226
+PyYAML==6.0.4
+numpy==2.4.6
+pillow==13.0.0
+opencv-python==5.1.0.95
+onnx==1.17.0
+onnxslim==0.1.99
+onnxruntime>=1.21.1,<2
