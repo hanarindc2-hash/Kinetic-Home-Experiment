@@ -1,3 +1,5 @@
+model: yolo26n.pt
+
 data: ai/configs/vision/datasets/coco.yaml
 
 imgsz: 640
