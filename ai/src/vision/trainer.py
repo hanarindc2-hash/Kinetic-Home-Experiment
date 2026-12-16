@@ -1,5 +1,4 @@
 from ultralytics import YOLO
-from pathlib import Path
 
 def load_model(weights = "yolo26n.pt"):
     model = YOLO(weights)

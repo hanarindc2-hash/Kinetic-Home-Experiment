@@ -1,11 +1,15 @@
-source: data/images/test.jpg
+model: yolo26n.pt
+
+source: ai/datasets/vision/external/homeobject-3k/images/val
 
 imgsz: 640
 batch: 1
 device: 0
-conf: 0.5
+conf: 0.25
 
 save: true
+save_txt: true
+save_conf: true
 
 project: ai/experiments/vision
-name: predict_yolo
+name: predict_homeobjects

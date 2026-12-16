@@ -1,9 +1,12 @@
-data: ai/datasets/vision/datasets.yaml
+data: ai/configs/vision/datasets/coco.yaml
 
 imgsz: 640
 batch: 8
 device: 0
 split: val
 
+plots: true
+verbose: true
+
 project: ai/experiments/vision
-name: evaluate_yolo
+name: evaluate_coco

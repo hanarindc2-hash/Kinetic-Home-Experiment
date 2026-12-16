@@ -4,7 +4,7 @@ from ai.src.vision.predictor import predict_model
 
 def main():
     config = load_config("ai/configs/vision/predict.yaml")
-    model = load_model("ai/models/best.pt")
+    model = load_model(config.pop("model"))
     results = predict_model(model, config)
     
     return results

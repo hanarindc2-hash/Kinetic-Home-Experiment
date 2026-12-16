@@ -4,7 +4,7 @@ from ai.src.vision.evaluator import evaluate_model, extract_metrics
 
 def main():
     config = load_config("ai/configs/vision/evaluate.yaml")
-    model = load_model("ai/models/best.pt")
+    model = load_model(config.pop("model"))
     results = evaluate_model(model, config)
     
     metrics = extract_metrics(results)
