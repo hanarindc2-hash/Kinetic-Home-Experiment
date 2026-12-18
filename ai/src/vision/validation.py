@@ -86,12 +86,25 @@ def dataset(cfg, args, training=False):
         if manifest.get("signature") != signature(kind, allowed):
             raise ValueError("Benchmark policy changed. Rebuild in a fresh directory.")
         cfg["classes"] = allowed
-    elif "classes" in cfg:
+    elif kind == "coco_holdout":
+        manifest = json.loads((root / "manifest.json").read_text())
+        if manifest.get("kind") != kind or manifest.get("source") != "COCO val2017":
+            raise ValueError("Unexpected COCO holdout manifest")
+        val_ids = set(images(root / spec["val"]))
+        test_ids = set(images(root / spec["test"]))
+        if val_ids & test_ids:
+            raise ValueError("COCO holdout val/test image IDs overlap")
+    if kind not in ("homeobjects", "openimages") and "classes" in cfg:
         raise ValueError("Only mapped benchmarks support a class filter in this runner.")
     spec["path"] = str(root)
     splits = ("train", "val") if training else (cfg["split"],)
     report = {s: inspect_split(spec, s, allowed, kind) for s in splits}
-    if manifest:
+    if kind == "coco_holdout":
+        expected = manifest["splits"][cfg["split"]]
+        if any(report[cfg["split"]][k] != expected[k] for k in ("images", "boxes", "per_class")):
+            raise ValueError("COCO holdout differs from preparation manifest")
+        report["benchmark"] = manifest
+    elif manifest:
         if any(report["val"][k] != manifest[k] for k in ("images", "boxes", "per_class")):
             raise ValueError("Dataset differs from the conversion manifest")
         report["benchmark"] = manifest

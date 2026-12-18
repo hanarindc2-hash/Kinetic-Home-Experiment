@@ -1,6 +1,6 @@
 model: ai/models/yolo26n.pt
 
-data: ai/configs/vision/datasets/coco.yaml
+data: ai/configs/vision/datasets/coco_holdout.yaml
 
 imgsz: 640
 batch: 8

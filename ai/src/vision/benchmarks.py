@@ -10,7 +10,7 @@ from pathlib import Path
 
 from ai.src.config import VISION, load_config, resolve
 
-SPECS = {"coco": "coco", "homeobjects": "homeobject_coco", "openimages": "openimages_coco"}
+SPECS = {"coco": "coco", "coco_holdout": "coco_holdout", "homeobjects": "homeobject_coco", "openimages": "openimages_coco"}
 EXTERNAL = resolve("ai/datasets/vision/external")
 MAPPING = load_config(VISION / "mapping.yaml")
 NAMES = load_config(VISION / "datasets/coco.yaml")["names"]

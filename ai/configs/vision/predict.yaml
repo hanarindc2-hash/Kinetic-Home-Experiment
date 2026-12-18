@@ -1,6 +1,6 @@
 model: ai/models/yolo26n.pt
 
-source: ai/datasets/vision/external/homeobject-3k/images/val
+source: ai/datasets/vision/benchmarks/coco-holdout/images/val
 
 imgsz: 640
 batch: 1
@@ -12,4 +12,4 @@ save_txt: true
 save_conf: true
 
 project: ai/experiments/vision
-name: predict_homeobjects
+name: predict_public

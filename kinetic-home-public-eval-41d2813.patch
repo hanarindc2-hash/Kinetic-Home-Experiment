@@ -1,0 +1,875 @@
+diff --git a/ai/VISION_GUIDE.ko.md b/ai/VISION_GUIDE.ko.md
+index 932396c..415a3e4 100644
+--- a/ai/VISION_GUIDE.ko.md
++++ b/ai/VISION_GUIDE.ko.md
+@@ -1,5 +1,69 @@
+ # Kinetic Home Vision 수정본 사용 가이드
+ 
++## 공개 데이터셋 평가 업데이트 (feature/ai-vision, 41d2813)
++
++기존 custom 데이터셋을 삭제하거나 변경하지 않고 공개 데이터셋으로 평가·벤치마크를 수행할 수 있다.
++새 기본값은 `coco_holdout`이다. 기존 `coco`, `homeobjects`, `openimages`, `custom` 선택도 유지한다.
++아래 1절의 과거 패치 적용 안내는 이전 변경 이력이다. 이번 변경은 새 패치에 포함되어 있다.
++
++### COCO 준비 (학습 불필요)
++
++```bash
++python -m ai.scripts.vision.prepare_coco --help
++# 가지고 있는 원본 파일만 재사용 (네트워크 없음)
++python -m ai.scripts.vision.prepare_coco
++# 또는 없을 때만 원본 ZIP 다운로드 허용
++python -m ai.scripts.vision.prepare_coco --download
++```
++
++`ai/datasets/vision/external/coco` 아래의 기존 `val2017.zip` 또는
++`images/val2017`, `annotations/instances_val2017.json`이나 같은 JSON을 포함한 ZIP을 재사용한다.
++다른 위치에 있다면 `--source /절대경로/coco`를 준다.
++필요 시 COCO 공식 2017 검증 이미지 ZIP(약 1GB)과 train/val annotations ZIP만 받는다.
++COCO train 이미지 및 공식 test2017 이미지는 내려받지 않는다.
++깨진 ZIP은 자동 덮어쓰지 않는다. 해당 파일을 다른 이름으로 보관하고 다시 실행한다.
++
++출력은 `ai/datasets/vision/benchmarks/coco-holdout`의
++`images/{val,test}`, `labels/{val,test}`, `manifest.json`이다.
++기본 seed=42, test_fraction=0.2이므로 5,000장 기준 4,000/1,000으로 분리한다.
++`--max-images 500`을 지정하면 400/100장만 생성하지만, ZIP이 없다면 다운로드 용량은 줄지 않는다.
++원본을 변경하지 않으며 결과 디렉토리가 이미 존재하면 덮어쓰지 않는다.
++다른 분할을 만들려면 기존 결과를 보관한 뒤 다시 실행한다.
++
++공식 COCO test2017 정답은 비공개다. 여기의 test는 COCO val2017에서 고정 분할한 로컬 holdout이며
++사전학습 모델이 이미 COCO를 활용했을 수 있으므로 독립적인 제품 성능 검증/공식 test-dev 점수가 아니다.
++JSON의 category ID는 80개 COCO 연속 클래스 ID로 매핑한다. crowd는 제외하고,
++경계를 벗어난 박스는 클리핑하며 유효하지 않은 박스는 제외하고 수량을 기록한다.
++mAP는 YOLO 박스 평가 기준이다. 이미지와 라벨은 git에 포함되지 않는다.
++
++### 실행
++
++```bash
++# 가중치가 없는 경우에만 다운로드 옵션 사용 (다른 모델은 --model로 지정)
++python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split val --download-weights
++python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split test --check
++python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split test
++
++# 벤치마크: 기본 모델은 yolo26n. --model을 반복하거나 benchmark.yaml models를 수정
++python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split val --check
++python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split val
++python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split test
++```
++
++`--device cpu`로 CPU를 강제할 수 있고, `imgsz`와 `batch`는 YAML에서 변경한다.
++벤치마크는 실행마다 `ai/experiments/vision/benchmark_...` 아래 `benchmark.csv`,
++절대경로 dataset.yaml, run.json을 저장한다. FPS는 순수 inference 기준과 전체 파이프라인 추정치를 구분했다.
++80개 COCO 클래스인 체크포인트만 공개 데이터셋에 평가한다. custom 3-class 모델은
++COCO 모델과 직접 비교할 수 없다. 기존 HomeObjects/Open Images 변환기는 val만 지원한다.
++HomeObjects 또는 Open Images의 공식 분할을 추가하려면 실제 원본 라벨과 분리된 검증 데이터가 필요하다.
++
++```bash
++python -m unittest discover -s tests -p 'test_*.py' -v
++```
++
++위 테스트는 실제 다운로드나 추론 없이 파일 연결/중복/manifest/클래스 불일치 등을 검증한다.
++실제 다운로드 및 모델 추론은 로컬에서 별도로 진행해야 한다.
++
+ 기준은 `feature/ai-vision`의 `e5e0450`이다. 작업 파일과 패치는 같은 변경을 담는다. 한 가지 방법만 적용한다. 가중치와 원본 데이터는 포함하지 않는다.
+ 
+ ## 1. 적용과 되돌리기
+@@ -45,17 +109,17 @@ python -c "import torch,ultralytics; print(torch.__version__, ultralytics.__vers
+ 
+ ## 3. 최초 추론과 COCO 평가
+ 
+-기본 경로는 `ai/models/yolo26n.pt`이다. 신뢰하는 로컬 체크포인트가 있다면 각 실행에 `--model /절대경로/yolo26n.pt`를 붙인다. 가중치가 없고 다운로드를 원하면 최초 추론에만 `--download-weights`를 지정한다. 이 옵션은 기본 YOLO26n 경로에만 적용된다. 원본 HomeObjects 검증 이미지가 필요하다. 다운로드 또는 모델 실행을 원하지 않으면 아래 첫 명령은 건너뛴다.
++기본 경로는 `ai/models/yolo26n.pt`이다. 신뢰하는 로컬 체크포인트가 있다면 각 실행에 `--model /절대경로/yolo26n.pt`를 붙인다. 가중치가 없고 다운로드를 원하면 최초 추론에만 `--download-weights`를 지정한다. 이 옵션은 기본 YOLO26n 경로에만 적용된다. 기본 추론에는 새 COCO holdout 검증 이미지가 필요하다. HomeObjects를 사용하려면 --source로 원본 이미지 폴더를 지정한다. 다운로드 또는 모델 실행을 원하지 않으면 아래 첫 명령은 건너뛴다.
+ 
+ ```bash
+-python -m ai.scripts.vision.predict_yolo --download-weights
++python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --download-weights
+ python -m ai.scripts.vision.evaluation_yolo --dataset coco --check
+ python -m ai.scripts.vision.evaluation_yolo --dataset coco
+ ```
+ 
+ - `--check`는 설정, 입력 경로, 장치, 가중치 파일 존재 및 크기를 확인한다. 실제 모델 로딩과 클래스 대조는 본 실행에서 진행한다. 다운로드와 실험 결과 저장은 하지 않는다.
+ - `--device auto`는 CUDA 0을 사용할 수 있으면 선택하고 나머지 환경에서는 CPU를 쓴다. `--device cpu`, `--device 0`으로 지정할 수 있다.
+-- 단일 추론은 `--source 실제이미지.jpg`를 사용한다. 기존 `data/images/test.jpg`는 0바이트다. 기본 추론은 HomeObjects 검증 폴더 전체를 순차 처리한다. 결과 클래스 ID는 모델 기준이다.
++- 단일 추론은 `--source 실제이미지.jpg`를 사용한다. 기존 `data/images/test.jpg`는 0바이트다. 기본 추론은 COCO holdout 검증 폴더 전체를 순차 처리한다. 한 장만 실행하려면 --source를 지정한다. 결과 클래스 ID는 모델 기준이다.
+ - COCO에는 `ai/datasets/vision/external/coco/{images,labels}/val2017`이 필요하다. 라벨이 없는 48장을 확인하려면 기존 `external/coco2017labels.zip` 또는 `external/coco/annotations/instances_val2017.json`을 유지한다. JSON은 누락 검증에 사용한다. 평가는 YOLO TXT 기반이며 공식 COCO 서버 점수와 구분한다.
+ - 설정 파일의 상대 경로는 저장소 루트를 기준으로 해석한다. Ultralytics에 직접 템플릿을 전달하면 이 절차를 건너뛴다. 제공한 스크립트를 사용한다. 파일 직접 실행도 지원한다. 예를 들어 `python ai/scripts/vision/evaluation_yolo.py --check`를 사용할 수 있다.
+ 
+diff --git a/ai/configs/vision/benchmark.yaml b/ai/configs/vision/benchmark.yaml
+index 083aa4e..5a7481c 100644
+--- a/ai/configs/vision/benchmark.yaml
++++ b/ai/configs/vision/benchmark.yaml
+@@ -1,16 +1,14 @@
+ models:
+-  - name: finetuned_v01
+-    weights: ai/models/finetuned_v01.pt
++  - name: yolo26n
++    weights: ai/models/yolo26n.pt
+ 
+-  - name: finetuned_v02
+-    weights: ai/models/finetuned_v02.pt
+-
+-data: ai/datasets/vision/datasets.yaml
++# Models must have the same class IDs/names as this dataset.
++data: ai/configs/vision/datasets/coco_holdout.yaml
+ 
+ imgsz: 640
+ batch: 8
+-device: 0
+-split: test
++device: auto
++split: val
+ 
+ project: ai/experiments/vision
+-name: benchmark
+\ No newline at end of file
++name: benchmark
+diff --git a/ai/configs/vision/datasets/coco_holdout.yaml b/ai/configs/vision/datasets/coco_holdout.yaml
+new file mode 100644
+index 0000000..3edbefc
+--- /dev/null
++++ b/ai/configs/vision/datasets/coco_holdout.yaml
+@@ -0,0 +1,89 @@
++path: ai/datasets/vision/benchmarks/coco-holdout
++
++train: null
++val: images/val
++test: images/test
++
++nc: 80
++
++names:
++  0: person
++  1: bicycle
++  2: car
++  3: motorcycle
++  4: airplane
++  5: bus
++  6: train
++  7: truck
++  8: boat
++  9: traffic light
++  10: fire hydrant
++  11: stop sign
++  12: parking meter
++  13: bench
++  14: bird
++  15: cat
++  16: dog
++  17: horse
++  18: sheep
++  19: cow
++  20: elephant
++  21: bear
++  22: zebra
++  23: giraffe
++  24: backpack
++  25: umbrella
++  26: handbag
++  27: tie
++  28: suitcase
++  29: frisbee
++  30: skis
++  31: snowboard
++  32: sports ball
++  33: kite
++  34: baseball bat
++  35: baseball glove
++  36: skateboard
++  37: surfboard
++  38: tennis racket
++  39: bottle
++  40: wine glass
++  41: cup
++  42: fork
++  43: knife
++  44: spoon
++  45: bowl
++  46: banana
++  47: apple
++  48: sandwich
++  49: orange
++  50: broccoli
++  51: carrot
++  52: hot dog
++  53: pizza
++  54: donut
++  55: cake
++  56: chair
++  57: couch
++  58: potted plant
++  59: bed
++  60: dining table
++  61: toilet
++  62: tv
++  63: laptop
++  64: mouse
++  65: remote
++  66: keyboard
++  67: cell phone
++  68: microwave
++  69: oven
++  70: toaster
++  71: sink
++  72: refrigerator
++  73: book
++  74: clock
++  75: vase
++  76: scissors
++  77: teddy bear
++  78: hair drier
++  79: toothbrush
+diff --git a/ai/configs/vision/evaluate.yaml b/ai/configs/vision/evaluate.yaml
+index f9c5ef7..337baaa 100644
+--- a/ai/configs/vision/evaluate.yaml
++++ b/ai/configs/vision/evaluate.yaml
+@@ -1,6 +1,6 @@
+ model: ai/models/yolo26n.pt
+ 
+-data: ai/configs/vision/datasets/coco.yaml
++data: ai/configs/vision/datasets/coco_holdout.yaml
+ 
+ imgsz: 640
+ batch: 8
+diff --git a/ai/configs/vision/predict.yaml b/ai/configs/vision/predict.yaml
+index ab14136..2c3c164 100644
+--- a/ai/configs/vision/predict.yaml
++++ b/ai/configs/vision/predict.yaml
+@@ -1,6 +1,6 @@
+ model: ai/models/yolo26n.pt
+ 
+-source: ai/datasets/vision/external/homeobject-3k/images/val
++source: ai/datasets/vision/benchmarks/coco-holdout/images/val
+ 
+ imgsz: 640
+ batch: 1
+@@ -12,4 +12,4 @@ save_txt: true
+ save_conf: true
+ 
+ project: ai/experiments/vision
+-name: predict_homeobjects
++name: predict_public
+diff --git a/ai/requirements-vision.txt b/ai/requirements-vision.txt
+index 1730d0b..d9077af 100644
+--- a/ai/requirements-vision.txt
++++ b/ai/requirements-vision.txt
+@@ -9,3 +9,5 @@ opencv-python==5.1.0.95
+ onnx==1.17.0
+ onnxslim==0.1.99
+ onnxruntime>=1.21.1,<2
++
++pandas>=2.2,<4
+diff --git a/ai/scripts/vision/benchmark_yolo.py b/ai/scripts/vision/benchmark_yolo.py
+index aa699d7..b1d16b6 100644
+--- a/ai/scripts/vision/benchmark_yolo.py
++++ b/ai/scripts/vision/benchmark_yolo.py
+@@ -1,33 +1,74 @@
++"""Benchmark checkpoints against one explicitly selected and verified dataset."""
+ import argparse
+-
++import json
++from datetime import datetime, timezone
+ from pathlib import Path
+-from ai.src.config import load_config
+-from ai.src.vision.model_benchmark import (
+-    benchmark_models,
+-    save_benchmark,
+-)
++
++import yaml
++
++from ai.src.config import VISION, load_config, resolve
++from ai.src.vision.benchmarks import SPECS
++from ai.src.vision.runner import device, write_json
++from ai.src.vision.validation import dataset
+ 
+ 
+ def main():
+     parser = argparse.ArgumentParser()
+-    
+-    parser.add_argument("--config", default="ai/config/vision/benchmark.yaml")
++    parser.add_argument("--config", default=VISION / "benchmark.yaml")
++    parser.add_argument("--dataset", choices=[*SPECS, "custom"])
++    parser.add_argument("--split", choices=["val", "test"])
++    parser.add_argument("--open-class", default="chair")
++    parser.add_argument("--model", action="append", help="Override model list; repeat to compare")
++    parser.add_argument("--device")
++    parser.add_argument("--check", action="store_true", help="Check data and weights without inference")
+     args = parser.parse_args()
+ 
+     config = load_config(args.config)
++    models = [resolve(p) for p in (args.model or [m["weights"] for m in config["models"]])]
++    if not models or len(set(models)) != len(models):
++        raise ValueError("Specify one or more distinct weights")
++    eval_config = {k: v for k, v in config.items() if k not in ("models", "project", "name")}
++    eval_config["split"] = args.split or eval_config.get("split", "val")
++    if eval_config["split"] not in ("val", "test"):
++        raise ValueError("Only val and test are supported")
++    if any(k in eval_config for k in ("save_dir", "exist_ok", "stream", "fraction", "single_cls")):
++        raise ValueError("Reserved run option")
++    kind, spec, report = dataset(eval_config, args)
++    for model in models:
++        if not model.is_file() or model.suffix != ".pt" or not model.stat().st_size:
++            raise FileNotFoundError(f"Missing or empty .pt file: {model}")
++    print(json.dumps({"dataset": kind, "split": eval_config["split"],
++                      "models": list(map(str, models)), "data": report}, indent=2))
++    if args.check:
++        print("Input checks passed. Model loading and inference were skipped.")
++        return
+ 
+-    model_dir = Path("ai/models")
+-    models = [Path(model["weights"]) for model in config["models"]]
+-    
+-    if not models:
+-        raise FileNotFoundError(f"No model weights found in {model_dir}")
+-    
+-    eval_config = {key: value for key, value in config.items() if key not in ("models", "project", "name")}
++    import torch
++    from ai.src.vision.model_benchmark import benchmark_models, save_benchmark
+ 
+-    df = benchmark_models(models, eval_config)
+-    output_dir = Path(config["project"] / config["name"])
+-    save_benchmark(df, output_dir)
++    eval_config["device"] = device(args.device or eval_config["device"], torch)
++    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S_%fZ")
++    name = config["name"]
++    if not name or Path(name).name != name or name in (".", ".."):
++        raise ValueError("Invalid benchmark name")
++    output_dir = resolve(config["project"]) / f"{name}_{kind}_{eval_config['split']}_{stamp}"
++    output_dir.mkdir(parents=True, exist_ok=False)
++    data_yaml = output_dir / "dataset.yaml"
++    data_yaml.write_text(yaml.safe_dump(spec, sort_keys=False), encoding="utf-8")
++    eval_config.update(data=str(data_yaml), project=str(output_dir))
++    write_json(output_dir / "run.json", {"dataset": kind, "settings": eval_config,
++                                         "models": list(map(str, models)), "data": report})
++    try:
++        df = benchmark_models(models, eval_config, names=spec["names"],
++                              expected=report[eval_config["split"]]["per_class"])
++        df.insert(0, "scope", report.get("benchmark", {}).get("scope", "YOLO detection validation"))
++        df.insert(0, "split", eval_config["split"])
++        df.insert(0, "dataset", kind)
++        print(f"Saved: {save_benchmark(df, output_dir / 'benchmark.csv')}")
++    except Exception as error:
++        write_json(output_dir / "error.json", {"type": type(error).__name__, "message": str(error)})
++        raise
+ 
+ 
+ if __name__ == "__main__":
+-    main()
+\ No newline at end of file
++    main()
+diff --git a/ai/scripts/vision/prepare_coco.py b/ai/scripts/vision/prepare_coco.py
+new file mode 100644
+index 0000000..628060c
+--- /dev/null
++++ b/ai/scripts/vision/prepare_coco.py
+@@ -0,0 +1,21 @@
++"""Download/reuse COCO val2017 and build separate local val/test splits."""
++import argparse
++from pathlib import Path
++
++from ai.src.vision.coco_holdout import prepare
++
++
++def main():
++    p = argparse.ArgumentParser(description=__doc__)
++    p.add_argument("--download", action="store_true", help="Allow missing archive downloads")
++    p.add_argument("--source", type=Path, help="Existing COCO archive/image directory")
++    p.add_argument("--seed", type=int, default=42)
++    p.add_argument("--test-fraction", type=float, default=.2)
++    p.add_argument("--max-images", type=int, help="Limit the total selected images (not ZIP size)")
++    args = p.parse_args()
++    prepare(args.source, download=args.download, seed=args.seed,
++            test_fraction=args.test_fraction, max_images=args.max_images)
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/ai/src/vision/benchmarks.py b/ai/src/vision/benchmarks.py
+index a0474d0..3f4a903 100644
+--- a/ai/src/vision/benchmarks.py
++++ b/ai/src/vision/benchmarks.py
+@@ -10,7 +10,7 @@ from pathlib import Path
+ 
+ from ai.src.config import VISION, load_config, resolve
+ 
+-SPECS = {"coco": "coco", "homeobjects": "homeobject_coco", "openimages": "openimages_coco"}
++SPECS = {"coco": "coco", "coco_holdout": "coco_holdout", "homeobjects": "homeobject_coco", "openimages": "openimages_coco"}
+ EXTERNAL = resolve("ai/datasets/vision/external")
+ MAPPING = load_config(VISION / "mapping.yaml")
+ NAMES = load_config(VISION / "datasets/coco.yaml")["names"]
+diff --git a/ai/src/vision/coco_holdout.py b/ai/src/vision/coco_holdout.py
+new file mode 100644
+index 0000000..40ecf75
+--- /dev/null
++++ b/ai/src/vision/coco_holdout.py
+@@ -0,0 +1,206 @@
++"""Prepare disjoint, labeled local val/test splits from COCO val2017.
++
++The result is a local YOLO detection benchmark, not official COCO test-dev.
++Only validation images and instance metadata are needed; training is untouched.
++"""
++import json
++import math
++import random
++import shutil
++import tempfile
++import zipfile
++from collections import Counter, defaultdict
++from pathlib import Path
++from urllib.request import urlopen
++
++from ai.src.vision.benchmarks import EXTERNAL, NAMES, dataset_file
++from ai.src.config import load_config, resolve
++
++URL_ROOT = "https://images.cocodataset.org"
++VAL_URL = URL_ROOT + "/zips/val2017.zip"
++ANN_URL = URL_ROOT + "/annotations/annotations_trainval2017.zip"
++ANN_MEMBER = "annotations/instances_val2017.json"
++
++
++def archive_download(url, path):
++    """Do not leave a partially downloaded file under the final ZIP name."""
++    path.parent.mkdir(parents=True, exist_ok=True)
++    if path.exists():
++        return path
++    partial = path.with_suffix(path.suffix + ".part")
++    if partial.exists():
++        raise FileExistsError(f"Remove or rename unfinished download: {partial}")
++    print(f"Downloading {url} -> {path}", flush=True)
++    try:
++        with urlopen(url, timeout=120) as response, partial.open("xb") as output:
++            shutil.copyfileobj(response, output, length=1024 * 1024)
++        with zipfile.ZipFile(partial):
++            pass
++        partial.rename(path)
++    except Exception:
++        partial.unlink(missing_ok=True)
++        raise
++    return path
++
++
++def first_file(paths):
++    return next((p for p in paths if p.is_file()), None)
++
++
++def annotations(root, download=False):
++    json_path = root / ANN_MEMBER
++    if json_path.is_file():
++        return json.loads(json_path.read_bytes())
++    # Reuse a previously downloaded Ultralytics labels ZIP if it contains JSON.
++    candidates = [root / "annotations_trainval2017.zip",
++                  root.parent / "annotations_trainval2017.zip",
++                  root / "coco2017labels.zip", root.parent / "coco2017labels.zip"]
++    for archive in candidates:
++        if not archive.is_file():
++            continue
++        try:
++            with zipfile.ZipFile(archive) as z:
++                for member in (ANN_MEMBER, "coco/" + ANN_MEMBER):
++                    if member in z.namelist():
++                        return json.loads(z.read(member))
++        except (zipfile.BadZipFile, KeyError):
++            print(f"Cannot read annotations from {archive}; trying other sources")
++    if not download:
++        raise FileNotFoundError(f"Provide {json_path} or run with --download")
++    archive = root / "annotations_trainval2017.zip"
++    archive_download(ANN_URL, archive)
++    try:
++        with zipfile.ZipFile(archive) as z:
++            return json.loads(z.read(ANN_MEMBER))
++    except (zipfile.BadZipFile, KeyError) as error:
++        raise ValueError(f"Invalid annotation ZIP: {archive}. Rename it and retry.") from error
++
++
++def select_splits(records, seed, test_fraction, max_images=None):
++    if not 0 < test_fraction < 1:
++        raise ValueError("--test-fraction must be between 0 and 1")
++    ids = sorted(records)
++    if max_images is not None and max_images < 2:
++        raise ValueError("--max-images must be at least 2")
++    random.Random(seed).shuffle(ids)
++    ids = ids[:max_images]
++    if len(ids) < 2:
++        raise ValueError("Need at least two images")
++    n_test = max(1, min(len(ids) - 1, round(len(ids) * test_fraction)))
++    return {"val": ids[n_test:], "test": ids[:n_test]}
++
++
++def convert_rows(data, records):
++    # COCO category IDs have gaps: map by canonical names, not category_id - 1.
++    ids = {name: i for i, name in NAMES.items()}
++    mapping = {c["id"]: ids[c["name"]] for c in data["categories"]}
++    if set(mapping.values()) != set(NAMES) or len(mapping) != len(NAMES):
++        raise ValueError("Unexpected COCO 80-class annotation dictionary")
++    rows = defaultdict(list)
++    ignored_crowd = 0
++    invalid_boxes = 0
++    seen = set()
++    for a in data["annotations"]:
++        image_id = a["image_id"]
++        if image_id not in records:
++            continue
++        if a.get("iscrowd"):
++            ignored_crowd += 1
++            continue
++        im = records[image_id]
++        w, h = im["width"], im["height"]
++        x, y, bw, bh = map(float, a["bbox"])
++        if not all(math.isfinite(v) for v in (x, y, bw, bh, w, h)) or w <= 0 or h <= 0:
++            invalid_boxes += 1
++            continue
++        # Clip to the image boundary for normalized YOLO coordinates.
++        x0, y0 = max(0.0, x), max(0.0, y)
++        x1, y1 = min(w, x + bw), min(h, y + bh)
++        if not (0 <= x0 < x1 <= w and 0 <= y0 < y1 <= h):
++            invalid_boxes += 1
++            continue
++        row = (mapping[a["category_id"]], (x0+x1)/(2*w), (y0+y1)/(2*h),
++               (x1-x0)/w, (y1-y0)/h)
++        # Avoid duplicate rows that Ultralytics would silently remove.
++        line = f"{row[0]} " + " ".join(f"{v:.10g}" for v in row[1:])
++        if (image_id, line) not in seen:
++            rows[image_id].append((row[0], line))
++            seen.add((image_id, line))
++    return rows, ignored_crowd, invalid_boxes
++
++
++def prepare(root=None, dest=None, *, download=False, seed=42, test_fraction=.2,
++            max_images=None):
++    root = Path(root or EXTERNAL / "coco")
++    spec = load_config(dataset_file("coco_holdout"))
++    dest = Path(dest or resolve(spec["path"]))
++    if dest.exists():
++        raise FileExistsError(f"Refusing to overwrite {dest}; preserve or rename it first.")
++    data = annotations(root, download)
++    records = {r["id"]: r for r in data["images"]}
++    if len(records) != len(data["images"]):
++        raise ValueError("Duplicate COCO image ID")
++    filenames = [r["file_name"] for r in records.values()]
++    if len(set(filenames)) != len(filenames) or any(
++        Path(n).name != n or Path(n).suffix.lower() != ".jpg" for n in filenames
++    ):
++        raise ValueError("Invalid or duplicate COCO image filename")
++    splits = select_splits(records, seed, test_fraction, max_images)
++    selected = {i: records[i] for ids in splits.values() for i in ids}
++    rows, ignored_crowd, invalid_boxes = convert_rows(data, selected)
++    summaries = {}
++    wanted = {}
++    for split, ids in splits.items():
++        counts = Counter(cid for i in ids for cid, _ in rows[i])
++        if not counts:
++            raise ValueError(f"No usable boxes in {split}; increase the sample size.")
++        summaries[split] = {"images": len(ids), "boxes": sum(counts.values()),
++                            "per_class": {NAMES[cid]: n for cid, n in counts.items()}}
++        for i in ids:
++            name = records[i]["file_name"]
++            wanted[name] = first_file([root / "images/val2017" / name,
++                                      root / "val2017" / name])
++    zpath = None
++    if any(p is None for p in wanted.values()):
++        zpath = first_file([root / "val2017.zip", root / "images/val2017.zip",
++                            root.parent / "val2017.zip"])
++        if zpath is None:
++            if not download:
++                raise FileNotFoundError(f"Provide COCO val2017 images or run with --download: {root}")
++            zpath = archive_download(VAL_URL, root / "val2017.zip")
++        if not zipfile.is_zipfile(zpath):
++            raise ValueError(f"Invalid ZIP: {zpath}. Rename it and retry with --download.")
++    manifest = {"kind": "coco_holdout", "source": "COCO val2017", "seed": seed,
++                "test_fraction": test_fraction, "max_images": max_images,
++                "scope": "local disjoint subsets of COCO val2017; non-crowd YOLO boxes",
++                "ignored_crowd": ignored_crowd, "invalid_boxes": invalid_boxes, "splits": summaries}
++    dest.parent.mkdir(parents=True, exist_ok=True)
++    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
++        stage = Path(temp) / "data"
++        z = zipfile.ZipFile(zpath) if zpath else None
++        try:
++            for split, ids in splits.items():
++                image_dir = stage / "images" / split
++                label_dir = stage / "labels" / split
++                image_dir.mkdir(parents=True)
++                label_dir.mkdir(parents=True)
++                for i in ids:
++                    name = records[i]["file_name"]
++                    output = image_dir / name
++                    if wanted[name] is not None:
++                        shutil.copyfile(wanted[name], output)
++                    else:
++                        # Read only known image members; never extract arbitrary paths.
++                        with z.open("val2017/" + name) as src, output.open("wb") as dst:
++                            shutil.copyfileobj(src, dst)
++                    if output.stat().st_size == 0:
++                        raise ValueError(f"Empty COCO image: {name}")
++                    (label_dir / (Path(name).stem + ".txt")).write_text(
++                        "".join(line + "\n" for _, line in rows[i]), encoding="utf-8")
++        finally:
++            if z is not None:
++                z.close()
++        (stage / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
++        stage.rename(dest)
++    print(json.dumps(manifest, indent=2))
++    return manifest
+diff --git a/ai/src/vision/model_benchmark.py b/ai/src/vision/model_benchmark.py
+index d8d2ee1..d6fe0e9 100644
+--- a/ai/src/vision/model_benchmark.py
++++ b/ai/src/vision/model_benchmark.py
+@@ -1,60 +1,62 @@
+ from pathlib import Path
+-from ultralytics import YOLO
+ 
+-import pandas as pd
++from ai.src.vision.validation import check_model
+ 
+ 
+ def get_model_size(weights: str | Path) -> float:
+-    """모델 가중치 파일의 크기를 MiB 단위로 반환한다."""
+-
++    """Model weights size in MiB."""
+     path = Path(weights)
+-    
+     if not path.is_file():
+         raise FileNotFoundError(path)
++    return round(path.stat().st_size / (1024 ** 2), 2)
+ 
+-    size_bytes = path.stat().st_size
+-    size_mib = size_bytes / (1024 ** 2)
+ 
+-    return round(size_mib, 2)
++def benchmark_model(weights: str | Path, eval_config: dict, *, names=None,
++                    expected=None) -> dict:
++    """Evaluate a checkpoint using the same class space and split."""
++    from ultralytics import YOLO
+ 
+-def benchmark_model(weights: str | Path, eval_config: dict) -> dict:
+-    """개별 모델을 평가하고 결과를 딕셔너리로 반환한다."""
+     path = Path(weights)
+-    
+     if not path.is_file():
+         raise FileNotFoundError(path)
+-        
+     model = YOLO(str(path))
++    if model.task != "detect":
++        raise ValueError(f"Expected detection model: {path}")
++    if names is not None:
++        check_model(model, names)
++
+     metrics = model.val(**eval_config)
+-    
+-    latency = metrics.speed["inference"]
+-    fps = 1000 / latency if latency > 0 else 0.0
+-    
++    if expected is not None:
++        actual = {names[i]: int(n) for i, n in enumerate(metrics.nt_per_class) if n}
++        if actual != expected:
++            raise ValueError(f"Loaded annotation counts differ from preflight: {actual}")
++    latency = float(metrics.speed["inference"])
++    total = sum(float(metrics.speed[k]) for k in ("preprocess", "inference", "postprocess"))
+     return {
+-        "model" : path.name,
+-        "Precision" : metrics.box.mp,
+-        "Recall" : metrics.box.mr,
+-        "mAP50" : metrics.box.map50,
+-        "mAP50-95" : metrics.box.map,
+-        "latency_ms" : latency,
+-        "size_mib" : get_model_size(path),
+-        "FPS" : fps
+-        }
+-    
+-    
+-def benchmark_models(models: list [str | Path], eval_config: dict) -> pd.DataFrame:
+-    """여러 모델의 평가 결과를 하나의 DataFrame으로 반환한다."""
+-    rows = []
+-    
+-    for weights in models:
+-        benchmark = benchmark_model(weights, eval_config)
+-        rows.append(benchmark)
+-
++        "model": str(path),
++        "Precision": float(metrics.box.mp),
++        "Recall": float(metrics.box.mr),
++        "mAP50": float(metrics.box.map50),
++        "mAP50-95": float(metrics.box.map),
++        "latency_ms": latency,
++        "size_mib": get_model_size(path),
++        "FPS": 1000 / latency if latency > 0 else None,
++        "total_latency_ms": total,
++        "estimated_pipeline_fps": 1000 / total if total > 0 else None,
++    }
++
++
++def benchmark_models(models: list[str | Path], eval_config: dict, *,
++                     names=None, expected=None):
++    """Evaluate each checkpoint with identical settings; return a DataFrame."""
++    import pandas as pd
++
++    rows = [benchmark_model(w, eval_config, names=names, expected=expected) for w in models]
+     return pd.DataFrame(rows)
+ 
+-def save_benchmark(df: pd.DataFrame, output_path: str | Path) -> Path:
+-    """벤치마킹 결과를 CSV로 저장하고 경로를 반환한다."""
++
++def save_benchmark(df, output_path: str | Path) -> Path:
+     path = Path(output_path)
+-    Path.parent.mkdir(parents=True, exist_ok=True)
++    path.parent.mkdir(parents=True, exist_ok=True)
+     df.to_csv(path, index=False)
+-    return path
+\ No newline at end of file
++    return path
+diff --git a/ai/src/vision/runner.py b/ai/src/vision/runner.py
+index d9ca48f..e202fd4 100644
+--- a/ai/src/vision/runner.py
++++ b/ai/src/vision/runner.py
+@@ -24,7 +24,7 @@ def arguments(mode):
+     if mode == "predict":
+         p.add_argument("--source")
+     if mode == "evaluate":
+-        p.add_argument("--dataset", choices=["coco", "homeobjects", "openimages", "custom"])
++        p.add_argument("--dataset", choices=["coco", "coco_holdout", "homeobjects", "openimages", "custom"])
+         p.add_argument("--open-class", default="chair")
+         p.add_argument("--split", choices=["val", "test"])
+     if mode == "train":
+diff --git a/ai/src/vision/validation.py b/ai/src/vision/validation.py
+index f67832d..b16c4ab 100644
+--- a/ai/src/vision/validation.py
++++ b/ai/src/vision/validation.py
+@@ -86,12 +86,25 @@ def dataset(cfg, args, training=False):
+         if manifest.get("signature") != signature(kind, allowed):
+             raise ValueError("Benchmark policy changed. Rebuild in a fresh directory.")
+         cfg["classes"] = allowed
+-    elif "classes" in cfg:
++    elif kind == "coco_holdout":
++        manifest = json.loads((root / "manifest.json").read_text())
++        if manifest.get("kind") != kind or manifest.get("source") != "COCO val2017":
++            raise ValueError("Unexpected COCO holdout manifest")
++        val_ids = set(images(root / spec["val"]))
++        test_ids = set(images(root / spec["test"]))
++        if val_ids & test_ids:
++            raise ValueError("COCO holdout val/test image IDs overlap")
++    if kind not in ("homeobjects", "openimages") and "classes" in cfg:
+         raise ValueError("Only mapped benchmarks support a class filter in this runner.")
+     spec["path"] = str(root)
+     splits = ("train", "val") if training else (cfg["split"],)
+     report = {s: inspect_split(spec, s, allowed, kind) for s in splits}
+-    if manifest:
++    if kind == "coco_holdout":
++        expected = manifest["splits"][cfg["split"]]
++        if any(report[cfg["split"]][k] != expected[k] for k in ("images", "boxes", "per_class")):
++            raise ValueError("COCO holdout differs from preparation manifest")
++        report["benchmark"] = manifest
++    elif manifest:
+         if any(report["val"][k] != manifest[k] for k in ("images", "boxes", "per_class")):
+             raise ValueError("Dataset differs from the conversion manifest")
+         report["benchmark"] = manifest
+diff --git a/tests/test_public_eval.py b/tests/test_public_eval.py
+new file mode 100644
+index 0000000..244091f
+--- /dev/null
++++ b/tests/test_public_eval.py
+@@ -0,0 +1,107 @@
++"""Offline tests for public val/test preparation and benchmark CLI."""
++import json
++import sys
++import tempfile
++import unittest
++import zipfile
++from pathlib import Path
++from types import SimpleNamespace
++from unittest.mock import Mock, patch
++
++from ai.src.config import load_config, resolve
++from ai.src.vision.benchmarks import NAMES, dataset_file
++from ai.src.vision.coco_holdout import prepare, select_splits
++from ai.src.vision.model_benchmark import benchmark_model, save_benchmark
++from ai.src.vision.validation import dataset
++from ai.scripts.vision.benchmark_yolo import main as benchmark_main
++
++
++class PublicEvalTest(unittest.TestCase):
++    def setUp(self):
++        tmp = tempfile.TemporaryDirectory()
++        self.addCleanup(tmp.cleanup)
++        self.root = Path(tmp.name)
++        self.source = self.root / "raw"
++        self.dest = self.root / "prepared"
++        self.source.mkdir()
++        # Sparse COCO IDs intentionally differ from the YOLO IDs.
++        records = [{"id": i, "file_name": f"{i:012d}.jpg", "width": 100,
++                    "height": 100} for i in range(1, 11)]
++        categories = [{"id": i * 2 + 1, "name": n} for i, n in NAMES.items()]
++        anns = [{"image_id": i, "category_id": 113, "bbox": [10, 20, 40, 60],
++                 "iscrowd": 0} for i in range(1, 11)]
++        anns += [{"image_id": 1, "category_id": 113, "bbox": [0, 0, 10, 10],
++                  "iscrowd": 1}]
++        meta = {"images": records, "categories": categories, "annotations": anns}
++        with zipfile.ZipFile(self.source / "annotations_trainval2017.zip", "w") as z:
++            z.writestr("annotations/instances_val2017.json", json.dumps(meta))
++        with zipfile.ZipFile(self.source / "val2017.zip", "w") as z:
++            for r in records:
++                z.writestr("val2017/" + r["file_name"], b"fixture")
++        self.weights = self.root / "model.pt"
++        self.weights.write_bytes(b"fixture")
++
++    def test_prepare_and_manifest(self):
++        report = prepare(self.source, self.dest)
++        self.assertEqual(report["splits"]["val"]["images"], 8)
++        self.assertEqual(report["splits"]["test"]["images"], 2)
++        self.assertEqual(report["ignored_crowd"], 1)
++        train = self.dest / "images/train"
++        self.assertFalse(train.exists())
++        val = {p.stem for p in (self.dest / "images/val").iterdir()}
++        test = {p.stem for p in (self.dest / "images/test").iterdir()}
++        self.assertFalse(val & test)
++        self.assertEqual(len(val | test), 10)
++        for p in (self.dest / "labels").rglob("*.txt"):
++            self.assertEqual(p.read_text(), "56 0.3 0.5 0.4 0.6\n")
++        with self.assertRaises(FileExistsError):
++            prepare(self.source, self.dest)
++        spec = load_config(dataset_file("coco_holdout"))
++        args = SimpleNamespace(dataset="coco_holdout", open_class="chair")
++        with patch("ai.src.vision.validation.resolve", side_effect=lambda p:
++                   self.dest if str(p) == spec["path"] else resolve(p)):
++            for split in ("val", "test"):
++                kind, _, data = dataset({"split": split, "data": str(dataset_file("coco_holdout"))}, args)
++                self.assertEqual(kind, "coco_holdout")
++                self.assertEqual(data[split]["per_class"], report["splits"][split]["per_class"])
++            duplicate = next((self.dest / "images/val").iterdir())
++            (self.dest / "images/test" / duplicate.name).write_bytes(b"fixture")
++            with self.assertRaisesRegex(ValueError, "overlap"):
++                dataset({"split": "test"}, args)
++
++    def test_deterministic(self):
++        a = select_splits(range(20), 42, .2, 10)
++        self.assertEqual(a, select_splits(range(20), 42, .2, 10))
++        self.assertEqual([len(a["val"]), len(a["test"])], [8, 2])
++        self.assertNotEqual(a, select_splits(range(20), 43, .2, 10))
++
++    def test_invalid_fraction(self):
++        with self.assertRaises(ValueError):
++            select_splits(range(20), 42, 1)
++
++    def test_wrong_model_before_inference(self):
++        model = Mock(task="detect", names={0: "bag", 1: "watch", 2: "glasses"})
++        with patch.dict(sys.modules, {"ultralytics": SimpleNamespace(YOLO=lambda _: model)}):
++            with self.assertRaisesRegex(ValueError, "class IDs"):
++                benchmark_model(self.weights, {}, names=NAMES)
++            model.val.assert_not_called()
++
++    def test_benchmark_check_without_gpu(self):
++        spec = {"names": NAMES}
++        report = {"test": {"per_class": {"chair": 1}}}
++        with patch("ai.scripts.vision.benchmark_yolo.dataset", return_value=("coco_holdout", spec, report)) as d:
++            with patch.object(sys, "argv", ["benchmark_yolo", "--dataset", "coco_holdout",
++                                           "--split", "test", "--model", str(self.weights), "--check"]):
++                benchmark_main()
++            self.assertEqual(d.call_args.args[0]["split"], "test")
++
++    def test_save_csv_path(self):
++        csv = self.root / "new" / "benchmark.csv"
++        frame = Mock()
++        self.assertEqual(save_benchmark(frame, csv), csv)
++        self.assertTrue(csv.parent.is_dir())
++        frame.to_csv.assert_called_once_with(csv, index=False)
++
++
++if __name__ == "__main__":
++    unittest.main()

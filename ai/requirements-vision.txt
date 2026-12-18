@@ -9,3 +9,5 @@ opencv-python==5.1.0.95
 onnx==1.17.0
 onnxslim==0.1.99
 onnxruntime>=1.21.1,<2
+
+pandas>=2.2,<4

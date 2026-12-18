@@ -1,16 +1,14 @@
 models:
-  - name: finetuned_v01
-    weights: ai/models/finetuned_v01.pt
+  - name: yolo26n
+    weights: ai/models/yolo26n.pt
 
-  - name: finetuned_v02
-    weights: ai/models/finetuned_v02.pt
-
-data: ai/datasets/vision/datasets.yaml
+# Models must have the same class IDs/names as this dataset.
+data: ai/configs/vision/datasets/coco_holdout.yaml
 
 imgsz: 640
 batch: 8
-device: 0
-split: test
+device: auto
+split: val
 
 project: ai/experiments/vision
 name: benchmark

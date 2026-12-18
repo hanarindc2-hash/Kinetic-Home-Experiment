@@ -24,7 +24,7 @@ def arguments(mode):
     if mode == "predict":
         p.add_argument("--source")
     if mode == "evaluate":
-        p.add_argument("--dataset", choices=["coco", "homeobjects", "openimages", "custom"])
+        p.add_argument("--dataset", choices=["coco", "coco_holdout", "homeobjects", "openimages", "custom"])
         p.add_argument("--open-class", default="chair")
         p.add_argument("--split", choices=["val", "test"])
     if mode == "train":

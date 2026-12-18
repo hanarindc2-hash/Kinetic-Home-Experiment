@@ -1,5 +1,69 @@
 # Kinetic Home Vision 수정본 사용 가이드
 
+## 공개 데이터셋 평가 업데이트 (feature/ai-vision, 41d2813)
+
+기존 custom 데이터셋을 삭제하거나 변경하지 않고 공개 데이터셋으로 평가·벤치마크를 수행할 수 있다.
+새 기본값은 `coco_holdout`이다. 기존 `coco`, `homeobjects`, `openimages`, `custom` 선택도 유지한다.
+아래 1절의 과거 패치 적용 안내는 이전 변경 이력이다. 이번 변경은 새 패치에 포함되어 있다.
+
+### COCO 준비 (학습 불필요)
+
+```bash
+python -m ai.scripts.vision.prepare_coco --help
+# 가지고 있는 원본 파일만 재사용 (네트워크 없음)
+python -m ai.scripts.vision.prepare_coco
+# 또는 없을 때만 원본 ZIP 다운로드 허용
+python -m ai.scripts.vision.prepare_coco --download
+```
+
+`ai/datasets/vision/external/coco` 아래의 기존 `val2017.zip` 또는
+`images/val2017`, `annotations/instances_val2017.json`이나 같은 JSON을 포함한 ZIP을 재사용한다.
+다른 위치에 있다면 `--source /절대경로/coco`를 준다.
+필요 시 COCO 공식 2017 검증 이미지 ZIP(약 1GB)과 train/val annotations ZIP만 받는다.
+COCO train 이미지 및 공식 test2017 이미지는 내려받지 않는다.
+깨진 ZIP은 자동 덮어쓰지 않는다. 해당 파일을 다른 이름으로 보관하고 다시 실행한다.
+
+출력은 `ai/datasets/vision/benchmarks/coco-holdout`의
+`images/{val,test}`, `labels/{val,test}`, `manifest.json`이다.
+기본 seed=42, test_fraction=0.2이므로 5,000장 기준 4,000/1,000으로 분리한다.
+`--max-images 500`을 지정하면 400/100장만 생성하지만, ZIP이 없다면 다운로드 용량은 줄지 않는다.
+원본을 변경하지 않으며 결과 디렉토리가 이미 존재하면 덮어쓰지 않는다.
+다른 분할을 만들려면 기존 결과를 보관한 뒤 다시 실행한다.
+
+공식 COCO test2017 정답은 비공개다. 여기의 test는 COCO val2017에서 고정 분할한 로컬 holdout이며
+사전학습 모델이 이미 COCO를 활용했을 수 있으므로 독립적인 제품 성능 검증/공식 test-dev 점수가 아니다.
+JSON의 category ID는 80개 COCO 연속 클래스 ID로 매핑한다. crowd는 제외하고,
+경계를 벗어난 박스는 클리핑하며 유효하지 않은 박스는 제외하고 수량을 기록한다.
+mAP는 YOLO 박스 평가 기준이다. 이미지와 라벨은 git에 포함되지 않는다.
+
+### 실행
+
+```bash
+# 가중치가 없는 경우에만 다운로드 옵션 사용 (다른 모델은 --model로 지정)
+python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split val --download-weights
+python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split test --check
+python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --split test
+
+# 벤치마크: 기본 모델은 yolo26n. --model을 반복하거나 benchmark.yaml models를 수정
+python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split val --check
+python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split val
+python -m ai.scripts.vision.benchmark_yolo --dataset coco_holdout --split test
+```
+
+`--device cpu`로 CPU를 강제할 수 있고, `imgsz`와 `batch`는 YAML에서 변경한다.
+벤치마크는 실행마다 `ai/experiments/vision/benchmark_...` 아래 `benchmark.csv`,
+절대경로 dataset.yaml, run.json을 저장한다. FPS는 순수 inference 기준과 전체 파이프라인 추정치를 구분했다.
+80개 COCO 클래스인 체크포인트만 공개 데이터셋에 평가한다. custom 3-class 모델은
+COCO 모델과 직접 비교할 수 없다. 기존 HomeObjects/Open Images 변환기는 val만 지원한다.
+HomeObjects 또는 Open Images의 공식 분할을 추가하려면 실제 원본 라벨과 분리된 검증 데이터가 필요하다.
+
+```bash
+python -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+위 테스트는 실제 다운로드나 추론 없이 파일 연결/중복/manifest/클래스 불일치 등을 검증한다.
+실제 다운로드 및 모델 추론은 로컬에서 별도로 진행해야 한다.
+
 기준은 `feature/ai-vision`의 `e5e0450`이다. 작업 파일과 패치는 같은 변경을 담는다. 한 가지 방법만 적용한다. 가중치와 원본 데이터는 포함하지 않는다.
 
 ## 1. 적용과 되돌리기
@@ -45,17 +109,17 @@ python -c "import torch,ultralytics; print(torch.__version__, ultralytics.__vers
 
 ## 3. 최초 추론과 COCO 평가
 
-기본 경로는 `ai/models/yolo26n.pt`이다. 신뢰하는 로컬 체크포인트가 있다면 각 실행에 `--model /절대경로/yolo26n.pt`를 붙인다. 가중치가 없고 다운로드를 원하면 최초 추론에만 `--download-weights`를 지정한다. 이 옵션은 기본 YOLO26n 경로에만 적용된다. 원본 HomeObjects 검증 이미지가 필요하다. 다운로드 또는 모델 실행을 원하지 않으면 아래 첫 명령은 건너뛴다.
+기본 경로는 `ai/models/yolo26n.pt`이다. 신뢰하는 로컬 체크포인트가 있다면 각 실행에 `--model /절대경로/yolo26n.pt`를 붙인다. 가중치가 없고 다운로드를 원하면 최초 추론에만 `--download-weights`를 지정한다. 이 옵션은 기본 YOLO26n 경로에만 적용된다. 기본 추론에는 새 COCO holdout 검증 이미지가 필요하다. HomeObjects를 사용하려면 --source로 원본 이미지 폴더를 지정한다. 다운로드 또는 모델 실행을 원하지 않으면 아래 첫 명령은 건너뛴다.
 
 ```bash
-python -m ai.scripts.vision.predict_yolo --download-weights
+python -m ai.scripts.vision.evaluation_yolo --dataset coco_holdout --download-weights
 python -m ai.scripts.vision.evaluation_yolo --dataset coco --check
 python -m ai.scripts.vision.evaluation_yolo --dataset coco
 ```
 
 - `--check`는 설정, 입력 경로, 장치, 가중치 파일 존재 및 크기를 확인한다. 실제 모델 로딩과 클래스 대조는 본 실행에서 진행한다. 다운로드와 실험 결과 저장은 하지 않는다.
 - `--device auto`는 CUDA 0을 사용할 수 있으면 선택하고 나머지 환경에서는 CPU를 쓴다. `--device cpu`, `--device 0`으로 지정할 수 있다.
-- 단일 추론은 `--source 실제이미지.jpg`를 사용한다. 기존 `data/images/test.jpg`는 0바이트다. 기본 추론은 HomeObjects 검증 폴더 전체를 순차 처리한다. 결과 클래스 ID는 모델 기준이다.
+- 단일 추론은 `--source 실제이미지.jpg`를 사용한다. 기존 `data/images/test.jpg`는 0바이트다. 기본 추론은 COCO holdout 검증 폴더 전체를 순차 처리한다. 한 장만 실행하려면 --source를 지정한다. 결과 클래스 ID는 모델 기준이다.
 - COCO에는 `ai/datasets/vision/external/coco/{images,labels}/val2017`이 필요하다. 라벨이 없는 48장을 확인하려면 기존 `external/coco2017labels.zip` 또는 `external/coco/annotations/instances_val2017.json`을 유지한다. JSON은 누락 검증에 사용한다. 평가는 YOLO TXT 기반이며 공식 COCO 서버 점수와 구분한다.
 - 설정 파일의 상대 경로는 저장소 루트를 기준으로 해석한다. Ultralytics에 직접 템플릿을 전달하면 이 절차를 건너뛴다. 제공한 스크립트를 사용한다. 파일 직접 실행도 지원한다. 예를 들어 `python ai/scripts/vision/evaluation_yolo.py --check`를 사용할 수 있다.
 
